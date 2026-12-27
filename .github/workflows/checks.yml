@@ -27,7 +27,19 @@ jobs:
       - name: Point tenferro crates at tenferro-rs main
         if: inputs.tenferro == 'main'
         run: |
-          sed -i -E 's#^(tenferro-[a-z-]+) = "[^"]+"#\1 = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }#' Cargo.toml
+          # tenferro-einsum and tenferro-fft are published from tenferro-sci-rs,
+          # not tenferro-rs, so they stay at their released versions. Patch the
+          # crates.io tenferro crates they depend on to tenferro-rs main so the
+          # workspace has one copy of every tenferro crate.
+          sed -i -E 's#^(tenferro-(ad|cpu|linalg|runtime|tensor)) = "[^"]+"#\1 = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }#' Cargo.toml
+          cat >> Cargo.toml <<'EOF'
+
+          [patch.crates-io]
+          tenferro-ad = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }
+          tenferro-cpu = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }
+          tenferro-runtime = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }
+          tenferro-tensor = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }
+          EOF
           grep '^tenferro-' Cargo.toml
           # The committed lockfile pins the released tenferro versions. Resolving
           # main on top of it can dead-end when main requires a newer patch
