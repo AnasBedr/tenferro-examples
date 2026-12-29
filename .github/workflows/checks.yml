@@ -1,12 +1,12 @@
 name: checks
 
 # Reusable job run by ci.yml (released tenferro) and upstream-main.yml
-# (tenferro-rs main branch).
+# (tenferro-rs and tenferro-sci-rs main branches).
 on:
   workflow_call:
     inputs:
       tenferro:
-        description: "`release` uses the versions pinned in Cargo.toml; `main` uses the tenferro-rs main branch."
+        description: "`release` uses the versions pinned in Cargo.toml; `main` uses the tenferro-rs and tenferro-sci-rs main branches."
         type: string
         default: release
 
@@ -24,14 +24,18 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Point tenferro crates at tenferro-rs main
+      - name: Point tenferro crates at upstream main
         if: inputs.tenferro == 'main'
         run: |
-          # tenferro-einsum and tenferro-fft are published from tenferro-sci-rs,
-          # not tenferro-rs, so they stay at their released versions. Patch the
-          # crates.io tenferro crates they depend on to tenferro-rs main so the
-          # workspace has one copy of every tenferro crate.
-          sed -i -E 's#^(tenferro-(ad|cpu|linalg|runtime|tensor)) = "[^"]+"#\1 = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }#' Cargo.toml
+          # tenferro-einsum, tenferro-fft and sibling extension crates are
+          # published from tenferro-sci-rs, not tenferro-rs. Point both groups
+          # at their respective `main` branches and patch the crates.io
+          # tenferro-rs crates that tenferro-sci-rs depends on so the workspace
+          # has one copy of every tenferro crate.
+          sed -i -E \
+            -e 's#^(tenferro-(einsum|ext-tropical|fft|krylov|nn|special)) = "[^"]+"#\1 = { git = "https://github.com/tensor4all/tenferro-sci-rs", branch = "main" }#' \
+            -e 's#^(tenferro-(ad|cpu|linalg|runtime|tensor)) = "[^"]+"#\1 = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }#' \
+            Cargo.toml
           cat >> Cargo.toml <<'EOF'
 
           [patch.crates-io]
@@ -40,7 +44,7 @@ jobs:
           tenferro-runtime = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }
           tenferro-tensor = { git = "https://github.com/tensor4all/tenferro-rs", branch = "main" }
           EOF
-          grep '^tenferro-' Cargo.toml
+          grep -E '^(\[patch\.crates-io\]|tenferro-)' Cargo.toml
           # The committed lockfile pins the released tenferro versions. Resolving
           # main on top of it can dead-end when main requires a newer patch
           # version of a shared crate (elem-simd-math 0.1.2 -> 0.1.3), so resolve
