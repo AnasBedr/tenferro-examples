@@ -5,6 +5,8 @@
 
 mod explicit;
 mod fixture;
+#[cfg(test)]
+mod product;
 mod traced_ad;
 mod verify;
 
