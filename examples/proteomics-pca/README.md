@@ -101,7 +101,12 @@ The input is **Supplemental Data S1, ProteinTable** from Jang et al.,
 *Molecular & Cellular Proteomics* 22 (2023), 100452,
 [doi:10.1016/j.mcpro.2022.100452](https://doi.org/10.1016/j.mcpro.2022.100452).
 The publisher's [workbook](https://ars.els-cdn.com/content/image/1-s2.0-S1535947622002602-mmc1.xlsx)
-is downloaded only to a user-selected local directory. The publication describes
+is downloaded only to a user-selected local directory. The open-access article,
+including the deposited supplemental material, is available via
+[Europe PMC (PMC9792365)](https://europepmc.org/articles/PMC9792365) under its
+stated [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/);
+please cite the original publication. This example deliberately does not
+redistribute sample-level source or derived data. The publication describes
 TMT measurements on 15 Parkinson's disease and 15 control postmortem substantia
 nigra samples; this example makes no clinical prediction or group inference.
 All metadata and the three pooled MP channels are excluded. The 30 HC/PD
@@ -112,14 +117,22 @@ a nonpositive value. Abundances are log2-transformed with no imputation or
 variance scaling.
 
 Workbook SHA-256: 312628016ee08f2689c3e3f7efa75d1ed0db9a12f0a7195d2d80868c978fe79b.
-On the tested Python version, generated matrix SHA-256:
+The generated matrix SHA-256 depends on the Python version and platform libm
+because `math.log2` can differ by one ulp. On the tested Linux/Python version,
+the generated matrix SHA-256 was:
 eba7cd1298aa5fb32ec700935d3e30581d9e5dc850bafcf2895df44792df6e51.
+A macOS review run produced a hash beginning with `078683f2`; the workbook
+hash remains fixed.
 The script verifies the workbook hash and dimensions before preparing a local
 binary file. No workbook, sample-level matrix, loadings, scores, or derived
 tables are committed. Do not commit downloaded/generated data.
 
-From the workspace root (Python with NumPy, openpyxl and CPU PyTorch, Julia
-with its standard LinearAlgebra library):
+From the workspace root, use Python ≥ 3.11 (`hashlib.file_digest`), NumPy,
+openpyxl and CPU PyTorch, and Julia with its standard LinearAlgebra library.
+The measured run used Python 3.12.16, NumPy 2.3.5 and openpyxl 3.1.5.
+The comparison script is Linux-only because it uses `os.sched_setaffinity`
+and `os.sched_getaffinity`. Replace CPU 0 below if it is outside your
+process's permitted affinity set.
 
 ~~~sh
 WORK=$(mktemp -d)
@@ -130,6 +143,12 @@ python examples/proteomics-pca/benchmark/compare.py \
   --matrix "$WORK/omics.bin" --tenferro target/release/proteomics_pca \
   --julia julia --repeats 31 --cpu 0
 ~~~
+
+If the publisher download fails, manually download the
+[publisher workbook](https://ars.els-cdn.com/content/image/1-s2.0-S1535947622002602-mmc1.xlsx)
+or the [PMC open-access copy](https://pmc-oa-opendata.s3.amazonaws.com/PMC9792365.1/mmc1.xlsx)
+to a local file and pass its path via `--workbook`; both copies must match
+the pinned workbook SHA-256.
 
 The binary format is documented in prepare.py; Rust rejects incorrect magic,
 dimensions, non-finite values, truncation and trailing bytes. The optional

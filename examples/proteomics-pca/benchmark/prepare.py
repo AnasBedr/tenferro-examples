@@ -1,4 +1,4 @@
-"""Download the published Jang et al. workbook and produce an ignored local matrix.
+"""Download the published Jang et al. workbook and produce a local matrix.
 
 No source or transformed data should be committed. Format: 8-byte magic, two
 little-endian u64 dimensions (samples, features), then feature-major f64 log2
@@ -10,11 +10,13 @@ import json
 import math
 from pathlib import Path
 import re
+import shutil
 import struct
 import urllib.request
 import openpyxl
 
 URL = "https://ars.els-cdn.com/content/image/1-s2.0-S1535947622002602-mmc1.xlsx"
+USER_AGENT = "tenferro-examples/0.1 (+https://github.com/tensor4all/tenferro-examples)"
 SHA256 = "312628016ee08f2689c3e3f7efa75d1ed0db9a12f0a7195d2d80868c978fe79b"
 HEADER = re.compile(r"Abundances \(Grouped\): F[123], (?:126|127N|127C|128N|128C|129N|129C|130N|130C|131N)_(?:HC|PD)")
 
@@ -63,7 +65,9 @@ def main():
     args = p.parse_args()
     if not args.workbook.exists():
         args.workbook.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(URL, args.workbook)
+        request = urllib.request.Request(URL, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request) as source, args.workbook.open("wb") as dest:
+            shutil.copyfileobj(source, dest)
     prepare(args.workbook,args.matrix)
 
 if __name__ == "__main__":
