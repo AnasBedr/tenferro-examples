@@ -174,6 +174,7 @@ struct Product<T> {
     y: Compact,
     forward: SegPolyPlan<T>,
     reverse: SegPolyPlan<T>,
+    reverse_uses_x: bool,
 }
 
 impl<T: SegPolyElem> Product<T> {
@@ -217,6 +218,7 @@ impl<T: SegPolyElem> Product<T> {
             return Err("product blocks do not cover output".into());
         }
         let forward = Self::compile(x, y, &tables, &structure, &gather, false)?;
+        let reverse_uses_x = structure.iter().any(|(d, _, _)| *d > 1);
         let reverse = Self::compile(x, y, &tables, &structure, &gather, true)?;
         Ok(Self {
             tables,
@@ -225,6 +227,7 @@ impl<T: SegPolyElem> Product<T> {
             y,
             forward,
             reverse,
+            reverse_uses_x,
         })
     }
 
@@ -236,13 +239,17 @@ impl<T: SegPolyElem> Product<T> {
         gather: &[i32],
         reverse: bool,
     ) -> Result<SegPolyPlan<T>> {
-        let mut layouts = vec![x.layout()];
+        let uses_x = !reverse || structure.iter().any(|(d, _, _)| *d > 1);
+        let mut layouts = Vec::new();
+        if uses_x {
+            layouts.push(x.layout());
+        }
         if reverse {
             layouts.push(y.layout());
         }
+        let first_coeff = layouts.len() as u32;
         layouts.extend(tables.iter().map(|(dims, _)| dims.layout()));
         let out = u32::try_from(layouts.len())?;
-        let first_coeff = if reverse { 2 } else { 1 };
         let mut buffers = Vec::new();
         let mut segments = Vec::new();
         let mut ranges = Vec::new();
@@ -250,7 +257,7 @@ impl<T: SegPolyElem> Product<T> {
             let coeff = first_coeff + u32::try_from(k)?;
             let mut ids = [0; 5];
             ids[0] = coeff;
-            ids[1] = u32::from(reverse);
+            ids[1] = u32::from(reverse && uses_x);
             ids[degree + 1] = out;
             buffers.push((ids, degree + 2));
             let start = u32::try_from(segments.len())?;
@@ -294,7 +301,7 @@ impl<T: SegPolyElem> Product<T> {
                 coefficient: 1.0,
             })
             .collect();
-        let indexes = indexes(reverse, tables.len(), gather);
+        let indexes = indexes(first_coeff as usize, tables.len(), gather);
         let indexes: Vec<_> = indexes.iter().map(|m| &m[..]).collect();
         let spec = Spec {
             num_batch_axes: 1,
@@ -331,7 +338,10 @@ impl<T: SegPolyElem> Product<T> {
         {
             return Err("wrong product replay buffer size".into());
         }
-        let mut inputs = vec![RawStridedRef::new(x, &self.x.dims, &self.x.strides, 0)?];
+        let mut inputs = Vec::new();
+        if bar_y.is_none() || self.reverse_uses_x {
+            inputs.push(RawStridedRef::new(x, &self.x.dims, &self.x.strides, 0)?);
+        }
         if let Some(bar) = bar_y {
             inputs.push(RawStridedRef::new(bar, &self.y.dims, &self.y.strides, 0)?);
         }
@@ -344,15 +354,19 @@ impl<T: SegPolyElem> Product<T> {
             )?);
         }
         let mut outputs = [RawStridedMut::new(out, &dst.dims, &dst.strides, 0)?];
-        let modes = indexes(bar_y.is_some(), self.tables.len(), &self.gather);
+        let modes = indexes(
+            inputs.len() - self.tables.len(),
+            self.tables.len(),
+            &self.gather,
+        );
         let modes: Vec<_> = modes.iter().map(|m| &m[..]).collect();
         plan.execute_into(&mut outputs, &inputs, &modes, &[], scratch, Exec::serial())?;
         Ok(())
     }
 }
 
-fn indexes(reverse: bool, tables: usize, gather: &[i32]) -> Vec<[IndexMode<'_>; 1]> {
-    let mut modes = vec![[IndexMode::Batched]; if reverse { 2 } else { 1 }];
+fn indexes(frame_buffers: usize, tables: usize, gather: &[i32]) -> Vec<[IndexMode<'_>; 1]> {
+    let mut modes = vec![[IndexMode::Batched]; frame_buffers];
     modes.extend(std::iter::repeat_n([IndexMode::Gather(gather)], tables));
     modes.push([IndexMode::Batched]);
     modes
