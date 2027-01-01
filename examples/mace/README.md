@@ -113,6 +113,40 @@ Representative exact expected values on the canonical fixture (Graph A):
   permutations, non-dyadic `f64` inputs, non-finite/tolerance rejection, and
   CLI argument parsing.
 
+## Species-weighted symmetric product
+
+`src/product.rs` prepares one coefficient table per output block and degree.
+To adapt a local export, pass its `atomic_numbers` in export order and the frame's
+atomic numbers in node order. For each output block, supply its declared pairs
+of U and weight tensors as `Basis` entries. The flat order is
+`U[output, input_1, ..., input_d, basis]` and
+`weights[export_species, basis, channel]`, with the last dimension contiguous.
+Use `weights_max` for degree 3; resolve lower degrees from the export's tensor
+mapping, not from filenames guessed from the degree. Preserve the declared
+component and channel order across degrees. Any scalar normalization belongs
+in U or the weights, not in both. Output blocks are concatenated in the order
+supplied. The adapter expects already decoded contiguous f64 slices.
+
+Equivalent input slots are sorted before folding in f64. Replay gathers the
+compact active-species row, not the atomic number; f32 rounds each folded
+coefficient once. The forward and input-adjoint plans take contiguous
+`[node, component, channel]` slices without an example-side pack. The adjoint
+uses the upstream gradient and emits a contribution for each input slot,
+including repeats. No forward values or Jacobian are required.
+
+For T structural terms across blocks and degrees and C channels, coefficient
+storage per active species is `T * C * sizeof(scalar)` bytes. Preparation scans
+U once per table and does one multiply-add per nonzero U entry, active species,
+and channel. This is separate from frame replay. Peak caller kernel scratch for
+serial replay is `Product::scratch_len() * sizeof(scalar)` bytes, reused for
+both directions. The current adapter prepares for a fixed node/species order.
+
+Run the offline product regression with `cargo test --locked --release -p mace`.
+It compares folded f64 execution with the unsorted U-based sum, checks the
+adjoint by directional central differences, and checks f32 against f64. This
+fixture does not establish accuracy or angular covariance on a real export.
+The default binary and tiny traced-AD check are unchanged.
+
 ## Upstream API notes
 
 All operations required for these contractions (`gather`, additive `scatter`,

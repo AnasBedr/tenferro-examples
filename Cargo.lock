@@ -659,6 +659,8 @@ dependencies = [
 name = "mace"
 version = "0.1.0"
 dependencies = [
+ "strided-basic",
+ "strided-multilinear",
  "tenferro-ad",
  "tenferro-cpu",
  "tenferro-runtime",
@@ -1354,6 +1356,18 @@ dependencies = [
  "num-complex",
  "strided-basic",
  "strided-fused",
+]
+
+[[package]]
+name = "strided-multilinear"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df5dc73481fdd27493c6913fc4a8403fb014a565836c103fb24e78d11e5c046b"
+dependencies = [
+ "num-traits",
+ "pulp",
+ "strided-basic",
+ "thiserror 1.0.69",
 ]
 
 [[package]]

@@ -7,6 +7,8 @@ publish = false
 description = "Tensor contractions and derivatives of one MACE message-passing layer with placeholder coefficients"
 
 [dependencies]
+strided-basic.workspace = true
+strided-multilinear.workspace = true
 tenferro-ad.workspace = true
 tenferro-cpu.workspace = true
 tenferro-runtime.workspace = true
