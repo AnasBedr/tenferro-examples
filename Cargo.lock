@@ -994,7 +994,6 @@ dependencies = [
  "tenferro-cpu",
  "tenferro-linalg",
  "tenferro-runtime",
- "tenferro-tensor",
 ]
 
 [[package]]
